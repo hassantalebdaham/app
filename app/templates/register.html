@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}إنشاء حساب - المحادثة الذكية{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center mt-5">
+        <div class="col-md-6">
+            <div class="card shadow-lg border-0">
+                <div class="card-header bg-success text-white text-center py-4">
+                    <h3 class="mb-0">
+                        <i class="fas fa-user-plus me-2"></i>
+                        إنشاء حساب جديد
+                    </h3>
+                </div>
+                <div class="card-body p-4">
+                    <form method="POST" action="{{ url_for('main.register') }}">
+                        <div class="mb-3">
+                            <label for="username" class="form-label">
+                                <i class="fas fa-user me-1"></i> اسم المستخدم
+                            </label>
+                            <input type="text" class="form-control form-control-lg" 
+                                   id="username" name="username" required 
+                                   minlength="3" placeholder="3 أحرف على الأقل">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="email" class="form-label">
+                                <i class="fas fa-envelope me-1"></i> البريد الإلكتروني
+                            </label>
+                            <input type="email" class="form-control form-control-lg" 
+                                   id="email" name="email" required
+                                   placeholder="example@email.com">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="preferred_language" class="form-label">
+                                <i class="fas fa-language me-1"></i> اللغة المفضلة
+                            </label>
+                            <select class="form-select form-select-lg" id="preferred_language" name="preferred_language" required>
+                                {% for code, name in languages.items() %}
+                                <option value="{{ code }}" {% if code == 'ar' %}selected{% endif %}>
+                                    {{ name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <div class="form-text">
+                                <i class="fas fa-info-circle me-1"></i>
+                                سيتم ترجمة الرسائل الواردة إلى هذه اللغة تلقائياً
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="password" class="form-label">
+                                    <i class="fas fa-lock me-1"></i> كلمة المرور
+                                </label>
+                                <input type="password" class="form-control form-control-lg" 
+                                       id="password" name="password" required
+                                       minlength="6" placeholder="6 أحرف على الأقل">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="confirm_password" class="form-label">
+                                    <i class="fas fa-lock me-1"></i> تأكيد كلمة المرور
+                                </label>
+                                <input type="password" class="form-control form-control-lg" 
+                                       id="confirm_password" name="confirm_password" required
+                                       placeholder="أعد كتابة كلمة المرور">
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid gap-2 mt-3">
+                            <button type="submit" class="btn btn-success btn-lg">
+                                <i class="fas fa-user-plus me-2"></i>
+                                إنشاء الحساب
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card-footer text-center py-3">
+                    <span class="text-muted">لديك حساب بالفعل؟</span>
+                    <a href="{{ url_for('main.login') }}" class="text-success fw-bold">
+                        تسجيل الدخول
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
