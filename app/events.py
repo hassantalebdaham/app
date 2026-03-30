@@ -1,6 +1,7 @@
 """
 أحداث SocketIO للدردشة الفورية
 SocketIO Events for Real-time Chat
+مع دعم تطبيق الموبايل
 """
 from datetime import datetime
 from flask import request
@@ -8,11 +9,79 @@ from flask_login import current_user
 from flask_socketio import emit, join_room, leave_room
 from .extensions import socketio, db
 from .models import User, Message, Notification
-from .utils import translate_message_for_receiver, extract_text_from_image, add_translated_text_to_image, translate_text, extract_text_from_audio
+from .utils import translate_message_for_receiver, extract_text_from_image, add_translated_text_to_image, translate_text, extract_text_from_audio, generate_tts_audio_from_text
 
 
-# تخزين المستخدمين المتصلين
+# تخزين المستخدمين المتصلين (user_id -> session_id)
 connected_users = {}
+
+# تخزين عكسي لجلسات الموبايل (session_id -> user_id)
+mobile_sessions = {}
+
+
+def get_current_user_for_socket():
+    """
+    جلب المستخدم الحالي - يدعم الويب والموبايل
+    للويب: يستخدم flask_login current_user
+    للموبايل: يستخدم mobile_sessions
+    """
+    # أولاً جرب flask_login
+    if current_user.is_authenticated:
+        return current_user
+    
+    # ثانياً جرب mobile_sessions
+    sid = request.sid
+    if sid in mobile_sessions:
+        user_id = mobile_sessions[sid]
+        return User.query.get(user_id)
+    
+    return None
+
+
+@socketio.on('join')
+def handle_mobile_join(data):
+    """
+    حدث انضمام لتطبيق الموبايل
+    يستقبل user_id ويسجل الجلسة
+    """
+    user_id = data.get('user_id')
+    if not user_id:
+        emit('error', {'message': 'user_id مطلوب'})
+        return
+    
+    user = User.query.get(user_id)
+    if not user:
+        emit('error', {'message': 'المستخدم غير موجود'})
+        return
+    
+    sid = request.sid
+    
+    # تخزين الجلسة
+    mobile_sessions[sid] = user_id
+    connected_users[user_id] = sid
+    
+    # تحديث حالة المستخدم
+    user.is_online = True
+    user.last_seen = datetime.utcnow()
+    db.session.commit()
+    
+    # انضمام للغرفة الشخصية
+    join_room(f'user_{user_id}')
+    
+    # إعلام الجميع
+    emit('user_online', {
+        'user_id': user_id,
+        'username': user.username
+    }, broadcast=True)
+    
+    # تأكيد الانضمام
+    emit('joined', {
+        'success': True,
+        'user_id': user_id,
+        'username': user.username
+    })
+    
+    print(f"✓ [موبايل] المستخدم {user.username} متصل الآن")
 
 
 @socketio.on('connect')
@@ -39,6 +108,9 @@ def handle_connect():
         }, broadcast=True)
         
         print(f"✓ المستخدم {current_user.username} متصل الآن")
+    else:
+        # للموبايل - انتظار حدث join
+        print(f"⏳ جلسة جديدة {request.sid} - انتظار المصادقة")
 
 
 @socketio.on('disconnect')
@@ -46,6 +118,31 @@ def handle_disconnect():
     """
     معالجة قطع اتصال المستخدم
     """
+    sid = request.sid
+    
+    # التحقق من جلسة الموبايل أولاً
+    if sid in mobile_sessions:
+        user_id = mobile_sessions[sid]
+        user = User.query.get(user_id)
+        if user:
+            user.is_online = False
+            user.last_seen = datetime.utcnow()
+            db.session.commit()
+            
+            emit('user_offline', {
+                'user_id': user_id,
+                'username': user.username
+            }, broadcast=True)
+            
+            print(f"✗ [موبايل] المستخدم {user.username} غير متصل الآن")
+        
+        # تنظيف
+        del mobile_sessions[sid]
+        if user_id in connected_users:
+            del connected_users[user_id]
+        return
+    
+    # للويب
     if current_user.is_authenticated:
         # إزالة المستخدم من القائمة المتصلة
         if current_user.id in connected_users:
@@ -70,14 +167,19 @@ def handle_join_chat(data):
     """
     انضمام لمحادثة مع مستخدم معين
     """
+    sender = get_current_user_for_socket()
+    if not sender:
+        emit('error', {'message': 'غير مصادق'})
+        return
+        
     other_user_id = data.get('user_id')
     
     if other_user_id:
         # إنشاء معرف فريد للغرفة بين المستخدمين
-        room = get_room_id(current_user.id, other_user_id)
+        room = get_room_id(sender.id, other_user_id)
         join_room(room)
         
-        print(f"المستخدم {current_user.username} انضم للغرفة {room}")
+        print(f"المستخدم {sender.username} انضم للغرفة {room}")
         
         emit('joined_chat', {
             'room': room,
@@ -90,12 +192,16 @@ def handle_leave_chat(data):
     """
     مغادرة المحادثة
     """
+    sender = get_current_user_for_socket()
+    if not sender:
+        return
+        
     other_user_id = data.get('user_id')
     
     if other_user_id:
-        room = get_room_id(current_user.id, other_user_id)
+        room = get_room_id(sender.id, other_user_id)
         leave_room(room)
-        print(f"المستخدم {current_user.username} غادر الغرفة {room}")
+        print(f"المستخدم {sender.username} غادر الغرفة {room}")
 
 
 @socketio.on('send_message')
@@ -108,6 +214,11 @@ def handle_send_message(data):
     3. حفظها في قاعدة البيانات
     4. إرسالها للمستقبل
     """
+    sender = get_current_user_for_socket()
+    if not sender:
+        emit('error', {'message': 'غير مصادق - يرجى تسجيل الدخول'})
+        return
+    
     receiver_id = data.get('receiver_id')
     message_content = data.get('message', '').strip()
     message_type = data.get('type', 'text')  # text, image, voice, emoji
@@ -142,7 +253,7 @@ def handle_send_message(data):
     if message_type in ['text', 'emoji'] and message_content:
         translation_result = translate_message_for_receiver(
             message_text=message_content,
-            sender_language=current_user.preferred_language,
+            sender_language=sender.preferred_language,
             receiver_language=receiver.preferred_language
         )
         translated_content = translation_result['translated']
@@ -152,7 +263,7 @@ def handle_send_message(data):
     if message_type == 'image' and extracted_text:
         translation_result = translate_message_for_receiver(
             message_text=extracted_text,
-            sender_language=current_user.preferred_language,
+            sender_language=sender.preferred_language,
             receiver_language=receiver.preferred_language
         )
         translated_content = translation_result['translated']
@@ -168,11 +279,12 @@ def handle_send_message(data):
     
     # للرسائل الصوتية - استخراج النص وترجمته
     voice_extracted_text = None
+    translated_audio_path = None
     if message_type == 'voice' and file_path:
         # استخراج النص من الصوت
         voice_result = extract_text_from_audio(
             file_path, 
-            language=current_user.preferred_language
+            language=sender.preferred_language
         )
         
         if voice_result['success'] and voice_result['text']:
@@ -182,10 +294,15 @@ def handle_send_message(data):
             # ترجمة النص المستخرج
             translation_result = translate_message_for_receiver(
                 message_text=voice_extracted_text,
-                sender_language=current_user.preferred_language,
+                sender_language=sender.preferred_language,
                 receiver_language=receiver.preferred_language
             )
             translated_content = translation_result['translated']
+            if translated_content:
+                translated_audio_path = generate_tts_audio_from_text(
+                    translated_content,
+                    translation_result.get('to_lang') or receiver.preferred_language
+                )
             print(f"🎤 تم استخراج النص من الصوت: {voice_extracted_text[:100]}...")
             print(f"🔄 الترجمة: {translated_content[:100] if translated_content else 'لا توجد ترجمة'}...")
     
@@ -202,7 +319,7 @@ def handle_send_message(data):
     final_file_path = translated_image_path if translated_image_path else file_path
     
     message = Message(
-        sender_id=current_user.id,
+        sender_id=sender.id,
         receiver_id=receiver_id,
         message_type=message_type,
         original_content=original_content,
@@ -211,7 +328,8 @@ def handle_send_message(data):
         translated_language=translation_result['to_lang'] if translation_result else None,
         file_path=final_file_path,
         extracted_text=extracted_text,
-        audio_duration=audio_duration
+        audio_duration=audio_duration,
+        translated_audio_path=translated_audio_path,
     )
     
     db.session.add(message)
@@ -221,7 +339,7 @@ def handle_send_message(data):
     notification = Notification(
         user_id=receiver_id,
         type='message',
-        title=f'رسالة جديدة من {current_user.username}',
+        title=f'رسالة جديدة من {sender.username}',
         content=message_content[:100] if message_content else ('صورة' if message_type == 'image' else 'رسالة صوتية'),
         related_message_id=message.id
     )
@@ -232,8 +350,8 @@ def handle_send_message(data):
     # للمرسل: عرض الصورة الأصلية
     message_data_sender = {
         'id': message.id,
-        'sender_id': current_user.id,
-        'sender_username': current_user.username,
+        'sender_id': sender.id,
+        'sender_username': sender.username,
         'receiver_id': receiver_id,
         'message_type': message_type,
         'original_content': message_content if message_content else (extracted_text if extracted_text else ''),
@@ -242,6 +360,7 @@ def handle_send_message(data):
         'file_path': file_path,  # الصورة الأصلية للمرسل
         'extracted_text': extracted_text,
         'audio_duration': audio_duration,
+        'translated_audio_path': translated_audio_path,
         'timestamp': message.timestamp.strftime('%Y-%m-%d %H:%M:%S'),
         'timestamp_display': message.timestamp.strftime('%H:%M')
     }
@@ -249,8 +368,8 @@ def handle_send_message(data):
     # للمستقبل: عرض الصورة المترجمة إذا وجدت
     message_data_receiver = {
         'id': message.id,
-        'sender_id': current_user.id,
-        'sender_username': current_user.username,
+        'sender_id': sender.id,
+        'sender_username': sender.username,
         'receiver_id': receiver_id,
         'message_type': message_type,
         'original_content': message_content if message_content else (extracted_text if extracted_text else ''),
@@ -260,6 +379,7 @@ def handle_send_message(data):
         'original_file_path': file_path,  # الصورة الأصلية أيضاً
         'extracted_text': extracted_text,
         'audio_duration': audio_duration,
+        'translated_audio_path': translated_audio_path,
         'timestamp': message.timestamp.strftime('%Y-%m-%d %H:%M:%S'),
         'timestamp_display': message.timestamp.strftime('%H:%M')
     }
@@ -268,19 +388,19 @@ def handle_send_message(data):
     emit('message_sent', message_data_sender)
     
     # إرسال الرسالة للمستقبل
-    room = get_room_id(current_user.id, receiver_id)
+    room = get_room_id(sender.id, receiver_id)
     emit('new_message', message_data_receiver, room=room, include_self=False)
     
     # إرسال إشعار للمستقبل (في حال كان في صفحة أخرى)
     emit('notification', {
         'type': 'new_message',
-        'from_user': current_user.username,
-        'from_user_id': current_user.id,
+        'from_user': sender.username,
+        'from_user_id': sender.id,
         'message_type': message_type,
         'message_preview': message_content[:50] + '...' if message_content and len(message_content) > 50 else message_content or ('صورة 📷' if message_type == 'image' else '🎤 صوت')
     }, room=f'user_{receiver_id}')
     
-    print(f"📨 رسالة من {current_user.username} إلى {receiver.username}")
+    print(f"📨 رسالة من {sender.username} إلى {receiver.username}")
     if message_content:
         print(f"   الأصل: {message_content}")
     if translated_content:
@@ -292,13 +412,17 @@ def handle_typing(data):
     """
     إشعار بأن المستخدم يكتب
     """
+    sender = get_current_user_for_socket()
+    if not sender:
+        return
+        
     receiver_id = data.get('receiver_id')
     
     if receiver_id:
-        room = get_room_id(current_user.id, receiver_id)
+        room = get_room_id(sender.id, receiver_id)
         emit('user_typing', {
-            'user_id': current_user.id,
-            'username': current_user.username
+            'user_id': sender.id,
+            'username': sender.username
         }, room=room, include_self=False)
 
 
@@ -307,12 +431,16 @@ def handle_stop_typing(data):
     """
     إشعار بتوقف المستخدم عن الكتابة
     """
+    sender = get_current_user_for_socket()
+    if not sender:
+        return
+        
     receiver_id = data.get('receiver_id')
     
     if receiver_id:
-        room = get_room_id(current_user.id, receiver_id)
+        room = get_room_id(sender.id, receiver_id)
         emit('user_stopped_typing', {
-            'user_id': current_user.id
+            'user_id': sender.id
         }, room=room, include_self=False)
 
 
@@ -321,12 +449,16 @@ def handle_mark_read(data):
     """
     تحديد الرسائل كمقروءة
     """
+    reader = get_current_user_for_socket()
+    if not reader:
+        return
+        
     sender_id = data.get('sender_id')
     
     if sender_id:
         messages = Message.query.filter_by(
             sender_id=sender_id,
-            receiver_id=current_user.id,
+            receiver_id=reader.id,
             is_read=False
         ).all()
         
@@ -337,8 +469,8 @@ def handle_mark_read(data):
         
         # إعلام المرسل بأن رسائله قُرئت
         emit('messages_read', {
-            'reader_id': current_user.id,
-            'reader_username': current_user.username
+            'reader_id': reader.id,
+            'reader_username': reader.username
         }, room=f'user_{sender_id}')
 
 
@@ -358,6 +490,11 @@ def handle_edit_message(data):
     """
     تعديل رسالة
     """
+    sender = get_current_user_for_socket()
+    if not sender:
+        emit('error', {'message': 'غير مصادق'})
+        return
+        
     message_id = data.get('message_id')
     new_content = data.get('content', '').strip()
     
@@ -367,7 +504,7 @@ def handle_edit_message(data):
     
     message = Message.query.get(message_id)
     
-    if not message or message.sender_id != current_user.id:
+    if not message or message.sender_id != sender.id:
         emit('error', {'message': 'لا يمكنك تعديل هذه الرسالة'})
         return
     
@@ -385,7 +522,7 @@ def handle_edit_message(data):
     if receiver:
         translation_result = translate_message_for_receiver(
             message_text=new_content,
-            sender_language=current_user.preferred_language,
+            sender_language=sender.preferred_language,
             receiver_language=receiver.preferred_language
         )
         message.translated_content = translation_result['translated']
@@ -393,7 +530,7 @@ def handle_edit_message(data):
     db.session.commit()
     
     # إرسال التحديث للطرفين
-    room = get_room_id(current_user.id, message.receiver_id)
+    room = get_room_id(sender.id, message.receiver_id)
     emit('message_edited', {
         'message_id': message_id,
         'new_content': new_content,
@@ -414,6 +551,11 @@ def handle_delete_message(data):
     """
     حذف رسالة
     """
+    sender = get_current_user_for_socket()
+    if not sender:
+        emit('error', {'message': 'غير مصادق'})
+        return
+        
     message_id = data.get('message_id')
     
     if not message_id:
@@ -422,7 +564,7 @@ def handle_delete_message(data):
     
     message = Message.query.get(message_id)
     
-    if not message or message.sender_id != current_user.id:
+    if not message or message.sender_id != sender.id:
         emit('error', {'message': 'لا يمكنك حذف هذه الرسالة'})
         return
     
@@ -434,7 +576,7 @@ def handle_delete_message(data):
     db.session.commit()
     
     # إرسال التحديث للطرفين
-    room = get_room_id(current_user.id, message.receiver_id)
+    room = get_room_id(sender.id, message.receiver_id)
     emit('message_deleted', {
         'message_id': message_id
     }, room=room)

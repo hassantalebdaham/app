@@ -1,10 +1,12 @@
 import axios from 'axios';
+import { DEFAULT_API_BASE_URL } from './apiConfig';
 
 // Create axios instance with base URL
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000',
+  baseURL: import.meta.env.VITE_API_URL || DEFAULT_API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
+    'Accept': 'application/json',
   },
   timeout: 10000,
 });
@@ -40,13 +42,39 @@ api.interceptors.response.use(
 // ==================== Auth API ====================
 
 export const authAPI = {
-  login: async (email, password) => {
-    const response = await api.post('/login', { email, password });
+  login: async (email, password, appLanguage = 'en') => {
+    const response = await api.post(
+      '/login',
+      {
+        email,
+        password,
+        preferred_language: appLanguage,
+        language: appLanguage,
+      },
+      {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      }
+    );
     return response.data;
   },
 
-  register: async (email, password) => {
-    const response = await api.post('/register', { email, password });
+  register: async (email, password, appLanguage = 'en') => {
+    const response = await api.post(
+      '/register',
+      {
+        email,
+        password,
+        preferred_language: appLanguage,
+        language: appLanguage,
+      },
+      {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      }
+    );
     return response.data;
   },
 

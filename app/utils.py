@@ -18,6 +18,48 @@ os.makedirs(os.path.join(UPLOAD_FOLDER, 'audio'), exist_ok=True)
 os.makedirs(os.path.join(UPLOAD_FOLDER, 'translated_images'), exist_ok=True)
 
 
+def generate_tts_audio_from_text(text, language='en'):
+    """
+    Generate translated speech audio from plain text.
+
+    Returns:
+        Relative uploads path (e.g. /uploads/audio/tts_xxx.mp3) or None.
+    """
+    if not text or not str(text).strip():
+        return None
+
+    try:
+        # gTTS is optional at runtime; if missing we keep chat flow working.
+        from gtts import gTTS
+
+        lang_map = {
+            'ar': 'ar',
+            'en': 'en',
+            'fr': 'fr',
+            'es': 'es',
+            'de': 'de',
+            'tr': 'tr',
+            'ru': 'ru',
+            'zh-CN': 'zh-CN',
+            'zh': 'zh-CN',
+            'ja': 'ja',
+            'ko': 'ko',
+        }
+        tts_lang = lang_map.get((language or '').strip(), 'en')
+
+        filename = f"tts_{uuid.uuid4().hex}.mp3"
+        file_path = os.path.join(UPLOAD_FOLDER, 'audio', filename)
+
+        speech = gTTS(text=str(text).strip(), lang=tts_lang, slow=False)
+        speech.save(file_path)
+
+        print(f"🔊 تم إنشاء الصوت المترجم: {file_path}")
+        return f"/uploads/audio/{filename}"
+    except Exception as error:
+        print(f"⚠️ تعذر إنشاء صوت مترجم: {error}")
+        return None
+
+
 def allowed_file(filename, file_type='image'):
     """التحقق من امتداد الملف"""
     if '.' not in filename:

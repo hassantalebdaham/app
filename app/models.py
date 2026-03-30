@@ -19,7 +19,7 @@ class User(UserMixin, db.Model):
     username = db.Column(db.String(80), unique=True, nullable=False, index=True)
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
-    preferred_language = db.Column(db.String(10), default='ar', nullable=False)
+    preferred_language = db.Column(db.String(10), default='en', nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     is_online = db.Column(db.Boolean, default=False)
     last_seen = db.Column(db.DateTime, default=datetime.utcnow)
@@ -70,6 +70,8 @@ class Message(db.Model):
     extracted_text = db.Column(db.Text, nullable=True)
     # مدة الصوت بالثواني
     audio_duration = db.Column(db.Float, nullable=True)
+    # مسار الصوت المترجم (TTS)
+    translated_audio_path = db.Column(db.String(500), nullable=True)
     
     # هل تمت قراءة الرسالة؟
     is_read = db.Column(db.Boolean, default=False)
@@ -99,6 +101,7 @@ class Message(db.Model):
             'file_path': self.file_path,
             'extracted_text': self.extracted_text,
             'audio_duration': self.audio_duration,
+            'translated_audio_path': self.translated_audio_path,
             'timestamp': self.timestamp.strftime('%Y-%m-%d %H:%M:%S'),
             'timestamp_display': self.timestamp.strftime('%H:%M'),
             'is_read': self.is_read,
@@ -159,4 +162,9 @@ class Conversation(db.Model):
 @login_manager.user_loader
 def load_user(user_id):
     """تحميل المستخدم من قاعدة البيانات"""
-    return User.query.get(int(user_id))
+    try:
+        uid = int(user_id)
+    except (TypeError, ValueError):
+        return None
+
+    return User.query.filter_by(id=uid).first()

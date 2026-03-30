@@ -1,32 +1,45 @@
 {% extends "base.html" %}
 
-{% block title %}إنشاء حساب - المحادثة الذكية{% endblock %}
+{% block title %}Create Account - Smart Chat{% endblock %}
 
 {% block content %}
 <div class="container">
     <div class="row justify-content-center mt-5">
         <div class="col-md-6">
             <div class="card shadow-lg border-0">
-                <div class="card-header bg-success text-white text-center py-4">
-                    <h3 class="mb-0">
+                <div class="card-header bg-success text-white text-center py-4 position-relative">
+                    <h3 class="mb-0" id="registerTitle">
                         <i class="fas fa-user-plus me-2"></i>
-                        إنشاء حساب جديد
+                        Create account
                     </h3>
                 </div>
                 <div class="card-body p-4">
-                    <form method="POST" action="{{ url_for('main.register') }}">
+                    <form id="registerForm" method="POST" action="{{ url_for('main.register') }}">
                         <div class="mb-3">
-                            <label for="username" class="form-label">
-                                <i class="fas fa-user me-1"></i> اسم المستخدم
+                            <label for="interface_language" class="form-label" id="interfaceLanguageLabel">
+                                <i class="fas fa-globe me-1"></i> App language
+                            </label>
+                            <select class="form-select form-select-lg" id="interface_language" required>
+                                {% for code, name in languages.items() %}
+                                {% if code in ['en', 'ar', 'fr', 'es', 'tr'] %}
+                                <option value="{{ code }}" {% if code == 'en' %}selected{% endif %}>{{ name }}</option>
+                                {% endif %}
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="username" class="form-label" id="usernameLabel">
+                                <i class="fas fa-user me-1"></i> Username
                             </label>
                             <input type="text" class="form-control form-control-lg" 
                                    id="username" name="username" required 
-                                   minlength="3" placeholder="3 أحرف على الأقل">
+                                   minlength="3" placeholder="At least 3 characters">
                         </div>
                         
                         <div class="mb-3">
-                            <label for="email" class="form-label">
-                                <i class="fas fa-envelope me-1"></i> البريد الإلكتروني
+                            <label for="email" class="form-label" id="emailLabel">
+                                <i class="fas fa-envelope me-1"></i> Email
                             </label>
                             <input type="email" class="form-control form-control-lg" 
                                    id="email" name="email" required
@@ -34,57 +47,359 @@
                         </div>
                         
                         <div class="mb-3">
-                            <label for="preferred_language" class="form-label">
-                                <i class="fas fa-language me-1"></i> اللغة المفضلة
+                            <label for="preferred_language" class="form-label" id="preferredLanguageLabel">
+                                <i class="fas fa-language me-1"></i> Preferred language
                             </label>
                             <select class="form-select form-select-lg" id="preferred_language" name="preferred_language" required>
                                 {% for code, name in languages.items() %}
-                                <option value="{{ code }}" {% if code == 'ar' %}selected{% endif %}>
+                                {% if code in ['en', 'ar', 'fr', 'es', 'tr'] %}
+                                <option value="{{ code }}" {% if code == 'en' %}selected{% endif %}>
                                     {{ name }}
                                 </option>
+                                {% endif %}
                                 {% endfor %}
                             </select>
-                            <div class="form-text">
+                            <div class="form-text" id="preferredLanguageHint">
                                 <i class="fas fa-info-circle me-1"></i>
-                                سيتم ترجمة الرسائل الواردة إلى هذه اللغة تلقائياً
+                                Incoming messages will be translated automatically to this language
                             </div>
                         </div>
                         
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label for="password" class="form-label">
-                                    <i class="fas fa-lock me-1"></i> كلمة المرور
+                                <label for="password" class="form-label" id="passwordLabel">
+                                    <i class="fas fa-lock me-1"></i> Password
                                 </label>
                                 <input type="password" class="form-control form-control-lg" 
                                        id="password" name="password" required
-                                       minlength="6" placeholder="6 أحرف على الأقل">
+                                       minlength="6" placeholder="At least 6 characters">
                             </div>
                             <div class="col-md-6 mb-3">
-                                <label for="confirm_password" class="form-label">
-                                    <i class="fas fa-lock me-1"></i> تأكيد كلمة المرور
+                                <label for="confirm_password" class="form-label" id="confirmPasswordLabel">
+                                    <i class="fas fa-lock me-1"></i> Confirm password
                                 </label>
                                 <input type="password" class="form-control form-control-lg" 
                                        id="confirm_password" name="confirm_password" required
-                                       placeholder="أعد كتابة كلمة المرور">
+                                       placeholder="Re-enter password">
                             </div>
                         </div>
                         
                         <div class="d-grid gap-2 mt-3">
-                            <button type="submit" class="btn btn-success btn-lg">
+                            <button type="submit" class="btn btn-success btn-lg" id="registerButton">
                                 <i class="fas fa-user-plus me-2"></i>
-                                إنشاء الحساب
+                                Create account
                             </button>
                         </div>
                     </form>
                 </div>
                 <div class="card-footer text-center py-3">
-                    <span class="text-muted">لديك حساب بالفعل؟</span>
-                    <a href="{{ url_for('main.login') }}" class="text-success fw-bold">
-                        تسجيل الدخول
+                    <span class="text-muted" id="hasAccountText">Already have an account?</span>
+                    <a href="{{ url_for('main.login') }}" class="text-success fw-bold" id="loginLink">
+                        Login
                     </a>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<script>
+(() => {
+    const APP_LANGUAGE_KEY = 'appLanguage';
+    const LEGACY_LANGUAGE_KEY = 'app_language';
+    const i18n = {
+        en: {
+            pageTitle: 'Create Account - Smart Chat',
+            registerTitle: 'Create account',
+            usernameLabel: 'Username',
+            usernamePlaceholder: 'At least 3 characters',
+            emailLabel: 'Email',
+            preferredLanguageLabel: 'Preferred language',
+            preferredLanguageHint: 'Incoming messages will be translated automatically to this language',
+            passwordLabel: 'Password',
+            passwordPlaceholder: 'At least 6 characters',
+            confirmPasswordLabel: 'Confirm password',
+            confirmPasswordPlaceholder: 'Re-enter password',
+            registerButton: 'Create account',
+            hasAccountText: 'Already have an account?',
+            loginLink: 'Login',
+            languageTitle: 'Select language',
+            dir: 'ltr',
+            align: 'left',
+            preferredLanguageValue: 'en'
+        },
+        ar: {
+            pageTitle: 'إنشاء حساب - المحادثة الذكية',
+            registerTitle: 'إنشاء حساب جديد',
+            usernameLabel: 'اسم المستخدم',
+            usernamePlaceholder: '3 أحرف على الأقل',
+            emailLabel: 'البريد الإلكتروني',
+            preferredLanguageLabel: 'اللغة المفضلة',
+            preferredLanguageHint: 'سيتم ترجمة الرسائل الواردة إلى هذه اللغة تلقائياً',
+            passwordLabel: 'كلمة المرور',
+            passwordPlaceholder: '6 أحرف على الأقل',
+            confirmPasswordLabel: 'تأكيد كلمة المرور',
+            confirmPasswordPlaceholder: 'أعد كتابة كلمة المرور',
+            registerButton: 'إنشاء الحساب',
+            hasAccountText: 'لديك حساب بالفعل؟',
+            loginLink: 'تسجيل الدخول',
+            languageTitle: 'اختر اللغة',
+            dir: 'rtl',
+            align: 'right',
+            preferredLanguageValue: 'ar'
+        },
+        fr: {
+            pageTitle: 'Créer un compte - Chat Intelligent',
+            registerTitle: 'Créer un compte',
+            usernameLabel: "Nom d'utilisateur",
+            usernamePlaceholder: 'Au moins 3 caractères',
+            emailLabel: 'E-mail',
+            preferredLanguageLabel: 'Langue préférée',
+            preferredLanguageHint: 'Les messages entrants seront traduits automatiquement vers cette langue',
+            passwordLabel: 'Mot de passe',
+            passwordPlaceholder: 'Au moins 6 caractères',
+            confirmPasswordLabel: 'Confirmer le mot de passe',
+            confirmPasswordPlaceholder: 'Ressaisir le mot de passe',
+            registerButton: 'Créer un compte',
+            hasAccountText: 'Vous avez déjà un compte ?',
+            loginLink: 'Connexion',
+            languageTitle: 'Choisir la langue',
+            dir: 'ltr',
+            align: 'left',
+            preferredLanguageValue: 'fr'
+        },
+        es: {
+            pageTitle: 'Crear cuenta - Chat Inteligente',
+            registerTitle: 'Crear cuenta',
+            usernameLabel: 'Nombre de usuario',
+            usernamePlaceholder: 'Al menos 3 caracteres',
+            emailLabel: 'Correo electrónico',
+            preferredLanguageLabel: 'Idioma preferido',
+            preferredLanguageHint: 'Los mensajes entrantes se traducirán automáticamente a este idioma',
+            passwordLabel: 'Contraseña',
+            passwordPlaceholder: 'Al menos 6 caracteres',
+            confirmPasswordLabel: 'Confirmar contraseña',
+            confirmPasswordPlaceholder: 'Vuelva a escribir la contraseña',
+            registerButton: 'Crear cuenta',
+            hasAccountText: '¿Ya tienes cuenta?',
+            loginLink: 'Iniciar sesión',
+            languageTitle: 'Elegir idioma',
+            dir: 'ltr',
+            align: 'left',
+            preferredLanguageValue: 'es'
+        },
+        de: {
+            pageTitle: 'Konto erstellen - Smart Chat',
+            registerTitle: 'Konto erstellen',
+            usernameLabel: 'Benutzername',
+            usernamePlaceholder: 'Mindestens 3 Zeichen',
+            emailLabel: 'E-Mail',
+            preferredLanguageLabel: 'Bevorzugte Sprache',
+            preferredLanguageHint: 'Eingehende Nachrichten werden automatisch in diese Sprache übersetzt',
+            passwordLabel: 'Passwort',
+            passwordPlaceholder: 'Mindestens 6 Zeichen',
+            confirmPasswordLabel: 'Passwort bestätigen',
+            confirmPasswordPlaceholder: 'Passwort erneut eingeben',
+            registerButton: 'Konto erstellen',
+            hasAccountText: 'Haben Sie bereits ein Konto?',
+            loginLink: 'Anmelden',
+            languageTitle: 'Sprache auswählen',
+            dir: 'ltr',
+            align: 'left',
+            preferredLanguageValue: 'de'
+        },
+        tr: {
+            pageTitle: 'Hesap Oluştur - Akıllı Sohbet',
+            registerTitle: 'Hesap oluştur',
+            usernameLabel: 'Kullanıcı adı',
+            usernamePlaceholder: 'En az 3 karakter',
+            emailLabel: 'E-posta',
+            preferredLanguageLabel: 'Tercih edilen dil',
+            preferredLanguageHint: 'Gelen mesajlar bu dile otomatik çevrilir',
+            passwordLabel: 'Şifre',
+            passwordPlaceholder: 'En az 6 karakter',
+            confirmPasswordLabel: 'Şifreyi onayla',
+            confirmPasswordPlaceholder: 'Şifreyi tekrar yaz',
+            registerButton: 'Hesap oluştur',
+            hasAccountText: 'Zaten hesabın var mı?',
+            loginLink: 'Giriş yap',
+            languageTitle: 'Dil seç',
+            dir: 'ltr',
+            align: 'left',
+            preferredLanguageValue: 'tr'
+        },
+        'zh-CN': {
+            pageTitle: '创建账号 - 智能聊天',
+            registerTitle: '创建账号',
+            usernameLabel: '用户名',
+            usernamePlaceholder: '至少3个字符',
+            emailLabel: '邮箱',
+            preferredLanguageLabel: '首选语言',
+            preferredLanguageHint: '收到的消息将自动翻译为该语言',
+            passwordLabel: '密码',
+            passwordPlaceholder: '至少6个字符',
+            confirmPasswordLabel: '确认密码',
+            confirmPasswordPlaceholder: '重新输入密码',
+            registerButton: '创建账号',
+            hasAccountText: '已有账号？',
+            loginLink: '登录',
+            languageTitle: '选择语言',
+            dir: 'ltr',
+            align: 'left',
+            preferredLanguageValue: 'zh-CN'
+        },
+        ja: {
+            pageTitle: 'アカウント作成 - スマートチャット',
+            registerTitle: 'アカウント作成',
+            usernameLabel: 'ユーザー名',
+            usernamePlaceholder: '3文字以上',
+            emailLabel: 'メール',
+            preferredLanguageLabel: '希望言語',
+            preferredLanguageHint: '受信メッセージはこの言語に自動翻訳されます',
+            passwordLabel: 'パスワード',
+            passwordPlaceholder: '6文字以上',
+            confirmPasswordLabel: 'パスワード確認',
+            confirmPasswordPlaceholder: 'もう一度入力',
+            registerButton: 'アカウント作成',
+            hasAccountText: 'すでにアカウントがありますか？',
+            loginLink: 'ログイン',
+            languageTitle: '言語を選択',
+            dir: 'ltr',
+            align: 'left',
+            preferredLanguageValue: 'ja'
+        },
+        ko: {
+            pageTitle: '계정 만들기 - 스마트 채팅',
+            registerTitle: '계정 만들기',
+            usernameLabel: '사용자 이름',
+            usernamePlaceholder: '최소 3자',
+            emailLabel: '이메일',
+            preferredLanguageLabel: '기본 언어',
+            preferredLanguageHint: '받는 메시지가 이 언어로 자동 번역됩니다',
+            passwordLabel: '비밀번호',
+            passwordPlaceholder: '최소 6자',
+            confirmPasswordLabel: '비밀번호 확인',
+            confirmPasswordPlaceholder: '비밀번호 다시 입력',
+            registerButton: '계정 만들기',
+            hasAccountText: '이미 계정이 있나요?',
+            loginLink: '로그인',
+            languageTitle: '언어 선택',
+            dir: 'ltr',
+            align: 'left',
+            preferredLanguageValue: 'ko'
+        },
+        ru: {
+            pageTitle: 'Создать аккаунт - Умный чат',
+            registerTitle: 'Создать аккаунт',
+            usernameLabel: 'Имя пользователя',
+            usernamePlaceholder: 'Минимум 3 символа',
+            emailLabel: 'Эл. почта',
+            preferredLanguageLabel: 'Предпочитаемый язык',
+            preferredLanguageHint: 'Входящие сообщения будут автоматически переводиться на этот язык',
+            passwordLabel: 'Пароль',
+            passwordPlaceholder: 'Минимум 6 символов',
+            confirmPasswordLabel: 'Подтвердите пароль',
+            confirmPasswordPlaceholder: 'Введите пароль снова',
+            registerButton: 'Создать аккаунт',
+            hasAccountText: 'Уже есть аккаунт?',
+            loginLink: 'Войти',
+            languageTitle: 'Выберите язык',
+            dir: 'ltr',
+            align: 'left',
+            preferredLanguageValue: 'ru'
+        }
+    };
+
+    const usernameInput = document.getElementById('username');
+    const passwordInput = document.getElementById('password');
+    const confirmPasswordInput = document.getElementById('confirm_password');
+    const preferredLanguageInput = document.getElementById('preferred_language');
+    const interfaceLanguageInput = document.getElementById('interface_language');
+
+    const applyLanguage = (lang) => {
+        const t = i18n[lang] || i18n.en;
+        document.documentElement.lang = lang;
+        document.documentElement.dir = t.dir;
+        document.title = t.pageTitle;
+
+        document.getElementById('registerTitle').childNodes[2].nodeValue = ` ${t.registerTitle}`;
+        document.getElementById('interfaceLanguageLabel').childNodes[2].nodeValue = ` ${t.languageTitle}`;
+        document.getElementById('usernameLabel').childNodes[2].nodeValue = ` ${t.usernameLabel}`;
+        document.getElementById('emailLabel').childNodes[2].nodeValue = ` ${t.emailLabel}`;
+        document.getElementById('preferredLanguageLabel').childNodes[2].nodeValue = ` ${t.preferredLanguageLabel}`;
+        document.getElementById('preferredLanguageHint').childNodes[2].nodeValue = ` ${t.preferredLanguageHint}`;
+        document.getElementById('passwordLabel').childNodes[2].nodeValue = ` ${t.passwordLabel}`;
+        document.getElementById('confirmPasswordLabel').childNodes[2].nodeValue = ` ${t.confirmPasswordLabel}`;
+        document.getElementById('registerButton').childNodes[2].nodeValue = ` ${t.registerButton}`;
+        document.getElementById('hasAccountText').textContent = t.hasAccountText;
+        document.getElementById('loginLink').textContent = t.loginLink;
+
+        usernameInput.placeholder = t.usernamePlaceholder;
+        passwordInput.placeholder = t.passwordPlaceholder;
+        confirmPasswordInput.placeholder = t.confirmPasswordPlaceholder;
+
+        usernameInput.style.textAlign = t.align;
+        passwordInput.style.textAlign = t.align;
+        confirmPasswordInput.style.textAlign = t.align;
+
+        if ([...preferredLanguageInput.options].some((option) => option.value === t.preferredLanguageValue)) {
+            preferredLanguageInput.value = t.preferredLanguageValue;
+        }
+
+        if ([...interfaceLanguageInput.options].some((option) => option.value === lang)) {
+            interfaceLanguageInput.value = lang;
+        }
+    };
+
+    const appLanguage = localStorage.getItem(APP_LANGUAGE_KEY) || localStorage.getItem(LEGACY_LANGUAGE_KEY) || 'en';
+    localStorage.setItem(APP_LANGUAGE_KEY, appLanguage);
+    localStorage.setItem(LEGACY_LANGUAGE_KEY, appLanguage);
+    applyLanguage(appLanguage);
+
+    interfaceLanguageInput.addEventListener('change', (event) => {
+        const selectedCode = event.target.value;
+        localStorage.setItem(APP_LANGUAGE_KEY, selectedCode);
+        localStorage.setItem(LEGACY_LANGUAGE_KEY, selectedCode);
+        if ([...preferredLanguageInput.options].some((option) => option.value === selectedCode)) {
+            preferredLanguageInput.value = selectedCode;
+        }
+        applyLanguage(selectedCode);
+    });
+
+    const registerForm = document.getElementById('registerForm');
+    registerForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        const payload = {
+            username: document.getElementById('username').value,
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value,
+            confirm_password: document.getElementById('confirm_password').value,
+            preferred_language: preferredLanguageInput.value,
+            language: interfaceLanguageInput.value,
+        };
+
+        try {
+            const response = await fetch("{{ url_for('main.register') }}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const result = await response.json().catch(() => ({}));
+            if (response.ok && result.success) {
+                window.location.href = "{{ url_for('main.chat') }}";
+                return;
+            }
+
+            alert(result.error || result.message || 'Registration failed');
+        } catch (error) {
+            alert(error?.message || 'Network error');
+        }
+    });
+})();
+</script>
 {% endblock %}

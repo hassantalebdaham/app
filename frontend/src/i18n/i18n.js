@@ -3,7 +3,11 @@ import { initReactI18next } from 'react-i18next';
 import { translations } from './translations';
 
 // Get saved language from localStorage or default to 'en'
-const savedLanguage = localStorage.getItem('uiLanguage') || 'en';
+const savedLanguage =
+  localStorage.getItem('appLanguage') ||
+  localStorage.getItem('app_language') ||
+  localStorage.getItem('uiLanguage') ||
+  'en';
 
 i18n
   .use(initReactI18next)
@@ -19,6 +23,8 @@ i18n
 // Function to change language and update document direction
 export const changeLanguage = (lang) => {
   i18n.changeLanguage(lang);
+  localStorage.setItem('appLanguage', lang);
+  localStorage.setItem('app_language', lang);
   localStorage.setItem('uiLanguage', lang);
   
   // Set RTL for Arabic
@@ -35,6 +41,9 @@ export const changeLanguage = (lang) => {
 if (savedLanguage === 'ar') {
   document.documentElement.setAttribute('dir', 'rtl');
   document.documentElement.setAttribute('lang', 'ar');
+} else {
+  document.documentElement.setAttribute('dir', 'ltr');
+  document.documentElement.setAttribute('lang', savedLanguage);
 }
 
 export default i18n;

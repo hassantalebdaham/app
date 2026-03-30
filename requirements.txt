@@ -44,5 +44,8 @@ pydub==0.25.1
 # التعرف على الكلام (Speech-to-Text)
 SpeechRecognition==3.14.5
 
+# تحويل النص إلى صوت (Text-to-Speech)
+gTTS==2.5.4
+
 # التحقق من الملفات
 python-magic-bin==0.4.14

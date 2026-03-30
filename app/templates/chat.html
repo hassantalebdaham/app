@@ -326,6 +326,12 @@
                                 <span class="audio-duration">{{ "%.1f"|format(message.audio_duration) }}ث</span>
                                 {% endif %}
                             </div>
+                            {% if message.translated_audio_path %}
+                            <div class="audio-message mt-2">
+                                <i class="fas fa-language"></i>
+                                <audio controls src="{{ message.translated_audio_path }}"></audio>
+                            </div>
+                            {% endif %}
                             {% if message.extracted_text %}
                             <div class="extracted-text voice-text mt-2">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
@@ -357,7 +363,7 @@
                             <div class="message-text emoji-large">{{ message.original_content }}</div>
                             {% else %}
                             <!-- رسالة نصية عادية -->
-                            {% if message.sender_id != current_user.id and message.translated_content and message.translated_content != message.original_content %}
+                            {% if message.translated_content and message.translated_content != message.original_content %}
                             <div class="translated-text">{{ message.translated_content }}</div>
                             <div class="original-text">
                                 <small class="text-muted">
@@ -487,16 +493,27 @@
     let recordingInterval;
     let pendingImage = null;
     let extractedText = null;
+    let fallbackPollInterval = null;
     
     // الاتصال بالغرفة
     socket.on('connect', function() {
         console.log('متصل بالخادم');
+        stopFallbackPolling();
         socket.emit('join_chat', { user_id: receiverId });
         
         // طلب إذن الإشعارات
         if ('Notification' in window && Notification.permission === 'default') {
             Notification.requestPermission();
         }
+    });
+
+    socket.on('disconnect', function() {
+        console.warn('انقطع اتصال Socket.IO - تفعيل fallback polling');
+        startFallbackPolling();
+    });
+
+    socket.on('connect_error', function() {
+        startFallbackPolling();
     });
     
     // استلام رسالة جديدة
@@ -725,6 +742,16 @@
     
     async function startRecording() {
         try {
+            if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                alert('تسجيل الصوت يتطلب اتصالاً آمناً (HTTPS) أو localhost.');
+                return;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alert('المتصفح لا يدعم الوصول للميكروفون عبر MediaDevices API');
+                return;
+            }
+
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             mediaRecorder = new MediaRecorder(stream);
             audioChunks = [];
@@ -752,7 +779,15 @@
             
         } catch (error) {
             console.error('خطأ في التسجيل:', error);
-            alert('لا يمكن الوصول للميكروفون');
+            let reason = 'لا يمكن الوصول للميكروفون';
+            if (error && error.name === 'NotAllowedError') {
+                reason = 'تم رفض إذن الميكروفون. فعّل الإذن من إعدادات المتصفح.';
+            } else if (error && error.name === 'NotFoundError') {
+                reason = 'لم يتم العثور على ميكروفون متاح على الجهاز.';
+            } else if (error && error.name === 'NotReadableError') {
+                reason = 'الميكروفون قيد الاستخدام بواسطة تطبيق آخر.';
+            }
+            alert(reason);
         }
     }
     
@@ -782,7 +817,8 @@
                     message: '',
                     type: 'voice',
                     file_path: data.file_path,
-                    audio_duration: data.duration
+                    audio_duration: data.duration,
+                    translated_audio_path: data.translated_audio_path
                 });
             }
         } catch (error) {
@@ -968,6 +1004,11 @@
                         <audio controls src="${data.file_path}"></audio>
                         ${data.audio_duration ? `<span class="audio-duration">${data.audio_duration.toFixed(1)}ث</span>` : ''}
                     </div>
+                    ${data.translated_audio_path ? `
+                    <div class="audio-message mt-2">
+                        <i class="fas fa-language"></i>
+                        <audio controls src="${data.translated_audio_path}"></audio>
+                    </div>` : ''}
                     ${voiceTextHtml}
                 </div>
             `;
@@ -978,7 +1019,7 @@
                 </div>
             `;
         } else {
-            if (type === 'received' && data.was_translated && data.translated_content !== data.original_content) {
+            if (data.translated_content && data.translated_content !== data.original_content) {
                 contentHtml = `
                     <div class="message-content">
                         <div class="translated-text">${escapeHtml(data.translated_content)}</div>
@@ -1046,6 +1087,49 @@
     
     function scrollToBottom() {
         messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    function startFallbackPolling() {
+        if (fallbackPollInterval) {
+            return;
+        }
+
+        fallbackPollInterval = setInterval(async () => {
+            try {
+                const response = await fetch(`/api/messages/conversation/${receiverId}?page=1&per_page=100`);
+                const payload = await response.json();
+                if (!payload || payload.success !== true || !Array.isArray(payload.messages)) {
+                    return;
+                }
+
+                const messages = [...payload.messages].reverse();
+
+                const existingIds = new Set(
+                    Array.from(messagesContainer.querySelectorAll('.message[data-message-id]')).map((el) =>
+                        Number(el.getAttribute('data-message-id'))
+                    )
+                );
+
+                for (const msg of messages) {
+                    if (!existingIds.has(Number(msg.id))) {
+                        const side = Number(msg.sender_id) === currentUserId ? 'sent' : 'received';
+                        addMessageToChat(msg, side);
+                    }
+                }
+
+                scrollToBottom();
+            } catch (error) {
+                console.warn('Polling fallback failed:', error);
+            }
+        }, 3000);
+    }
+
+    function stopFallbackPolling() {
+        if (!fallbackPollInterval) {
+            return;
+        }
+        clearInterval(fallbackPollInterval);
+        fallbackPollInterval = null;
     }
     
     function escapeHtml(text) {

@@ -136,6 +136,8 @@
     <!-- تغيير اللغة -->
     <script>
         document.getElementById('languageSelect')?.addEventListener('change', function() {
+            localStorage.setItem('appLanguage', this.value);
+            localStorage.setItem('app_language', this.value);
             fetch('/api/update_language', {
                 method: 'POST',
                 headers: {

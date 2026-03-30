@@ -22,8 +22,8 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
-  const login = async (email, password) => {
-    const response = await authAPI.login(email, password);
+  const login = async (email, password, appLanguage = 'en') => {
+    const response = await authAPI.login(email, password, appLanguage);
     
     if (response.success && response.token) {
       const userData = response.user || { email };
@@ -41,8 +41,8 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const register = async (email, password) => {
-    const response = await authAPI.register(email, password);
+  const register = async (email, password, appLanguage = 'en') => {
+    const response = await authAPI.register(email, password, appLanguage);
     return response;
   };
 

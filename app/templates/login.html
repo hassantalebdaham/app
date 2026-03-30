@@ -1,59 +1,269 @@
 {% extends "base.html" %}
 
-{% block title %}تسجيل الدخول - المحادثة الذكية{% endblock %}
+{% block title %}Login - Smart Chat{% endblock %}
 
 {% block content %}
 <div class="container">
     <div class="row justify-content-center mt-5">
         <div class="col-md-5">
             <div class="card shadow-lg border-0">
-                <div class="card-header bg-primary text-white text-center py-4">
-                    <h3 class="mb-0">
+                <div class="card-header bg-primary text-white text-center py-4 position-relative">
+                    <h3 class="mb-0" id="loginTitle">
                         <i class="fas fa-sign-in-alt me-2"></i>
-                        تسجيل الدخول
+                        Login
                     </h3>
                 </div>
                 <div class="card-body p-4">
-                    <form method="POST" action="{{ url_for('main.login') }}">
+                    <form id="loginForm" method="POST" action="/login">
                         <div class="mb-3">
-                            <label for="username" class="form-label">
-                                <i class="fas fa-user me-1"></i> اسم المستخدم
+                            <label for="preferred_language" class="form-label" id="preferredLanguageLabel">
+                                <i class="fas fa-language me-1"></i> Preferred language
+                            </label>
+                            <select class="form-select form-select-lg" id="preferred_language" name="preferred_language" required>
+                                {% for code, name in languages.items() %}
+                                {% if code in ['en', 'ar', 'fr', 'es', 'tr'] %}
+                                <option value="{{ code }}" {% if code == 'en' %}selected{% endif %}>{{ name }}</option>
+                                {% endif %}
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="username" class="form-label" id="usernameLabel">
+                                <i class="fas fa-user me-1"></i> Username
                             </label>
                             <input type="text" class="form-control form-control-lg" 
                                    id="username" name="username" required 
-                                   placeholder="أدخل اسم المستخدم">
+                                   placeholder="Enter username">
                         </div>
                         
                         <div class="mb-3">
-                            <label for="password" class="form-label">
-                                <i class="fas fa-lock me-1"></i> كلمة المرور
+                            <label for="password" class="form-label" id="passwordLabel">
+                                <i class="fas fa-lock me-1"></i> Password
                             </label>
                             <input type="password" class="form-control form-control-lg" 
                                    id="password" name="password" required
-                                   placeholder="أدخل كلمة المرور">
+                                   placeholder="Enter password">
                         </div>
                         
                         <div class="mb-3 form-check">
                             <input type="checkbox" class="form-check-input" id="remember" name="remember">
-                            <label class="form-check-label" for="remember">تذكرني</label>
+                            <label class="form-check-label" for="remember" id="rememberLabel">Remember me</label>
                         </div>
                         
                         <div class="d-grid gap-2">
-                            <button type="submit" class="btn btn-primary btn-lg">
+                            <button type="submit" class="btn btn-primary btn-lg" id="loginButton">
                                 <i class="fas fa-sign-in-alt me-2"></i>
-                                دخول
+                                Sign In
                             </button>
                         </div>
                     </form>
                 </div>
                 <div class="card-footer text-center py-3">
-                    <span class="text-muted">ليس لديك حساب؟</span>
-                    <a href="{{ url_for('main.register') }}" class="text-primary fw-bold">
-                        إنشاء حساب جديد
+                    <span class="text-muted" id="noAccountText">Don't have an account?</span>
+                    <a href="{{ url_for('main.register') }}" class="text-primary fw-bold" id="createAccountLink">
+                        Create account
                     </a>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<script>
+(() => {
+    const APP_LANGUAGE_KEY = 'appLanguage';
+    const LEGACY_LANGUAGE_KEY = 'app_language';
+    const i18n = {
+        en: {
+            pageTitle: 'Login - Smart Chat',
+            loginTitle: 'Login',
+            usernameLabel: 'Username',
+            usernamePlaceholder: 'Enter username',
+            passwordLabel: 'Password',
+            passwordPlaceholder: 'Enter password',
+            rememberLabel: 'Remember me',
+            loginButton: 'Sign In',
+            noAccountText: "Don't have an account?",
+            createAccountLink: 'Create account',
+            dir: 'ltr',
+            align: 'left'
+        },
+        ar: {
+            pageTitle: 'تسجيل الدخول - المحادثة الذكية',
+            loginTitle: 'تسجيل الدخول',
+            usernameLabel: 'اسم المستخدم',
+            usernamePlaceholder: 'أدخل اسم المستخدم',
+            passwordLabel: 'كلمة المرور',
+            passwordPlaceholder: 'أدخل كلمة المرور',
+            rememberLabel: 'تذكرني',
+            loginButton: 'دخول',
+            noAccountText: 'ليس لديك حساب؟',
+            createAccountLink: 'إنشاء حساب جديد',
+            dir: 'rtl',
+            align: 'right'
+        },
+        fr: {
+            pageTitle: 'Connexion - Chat Intelligent',
+            loginTitle: 'Connexion',
+            usernameLabel: "Nom d'utilisateur",
+            usernamePlaceholder: "Entrez le nom d'utilisateur",
+            passwordLabel: 'Mot de passe',
+            passwordPlaceholder: 'Entrez le mot de passe',
+            rememberLabel: 'Se souvenir de moi',
+            loginButton: 'Se connecter',
+            noAccountText: "Vous n'avez pas de compte ?",
+            createAccountLink: 'Créer un compte',
+            dir: 'ltr',
+            align: 'left'
+        },
+        es: {
+            pageTitle: 'Iniciar sesión - Chat Inteligente',
+            loginTitle: 'Iniciar sesión',
+            usernameLabel: 'Nombre de usuario',
+            usernamePlaceholder: 'Ingrese nombre de usuario',
+            passwordLabel: 'Contraseña',
+            passwordPlaceholder: 'Ingrese contraseña',
+            rememberLabel: 'Recuérdame',
+            loginButton: 'Entrar',
+            noAccountText: '¿No tienes una cuenta?',
+            createAccountLink: 'Crear cuenta',
+            dir: 'ltr',
+            align: 'left'
+        },
+        de: {
+            pageTitle: 'Anmeldung - Smart Chat',
+            loginTitle: 'Anmelden',
+            usernameLabel: 'Benutzername',
+            usernamePlaceholder: 'Benutzernamen eingeben',
+            passwordLabel: 'Passwort',
+            passwordPlaceholder: 'Passwort eingeben',
+            rememberLabel: 'Angemeldet bleiben',
+            loginButton: 'Anmelden',
+            noAccountText: 'Noch kein Konto?',
+            createAccountLink: 'Konto erstellen',
+            dir: 'ltr',
+            align: 'left'
+        },
+        tr: {
+            pageTitle: 'Giriş - Akıllı Sohbet',
+            loginTitle: 'Giriş',
+            usernameLabel: 'Kullanıcı adı',
+            usernamePlaceholder: 'Kullanıcı adı girin',
+            passwordLabel: 'Şifre',
+            passwordPlaceholder: 'Şifre girin',
+            rememberLabel: 'Beni hatırla',
+            loginButton: 'Giriş yap',
+            noAccountText: 'Hesabın yok mu?',
+            createAccountLink: 'Hesap oluştur',
+            dir: 'ltr',
+            align: 'left'
+        },
+        'zh-CN': {
+            pageTitle: '登录 - 智能聊天',
+            loginTitle: '登录',
+            usernameLabel: '用户名',
+            usernamePlaceholder: '输入用户名',
+            passwordLabel: '密码',
+            passwordPlaceholder: '输入密码',
+            rememberLabel: '记住我',
+            loginButton: '登录',
+            noAccountText: '还没有账号？',
+            createAccountLink: '创建账号',
+            dir: 'ltr',
+            align: 'left'
+        },
+        ja: {
+            pageTitle: 'ログイン - スマートチャット',
+            loginTitle: 'ログイン',
+            usernameLabel: 'ユーザー名',
+            usernamePlaceholder: 'ユーザー名を入力',
+            passwordLabel: 'パスワード',
+            passwordPlaceholder: 'パスワードを入力',
+            rememberLabel: 'ログイン状態を保持',
+            loginButton: 'ログイン',
+            noAccountText: 'アカウントをお持ちではありませんか？',
+            createAccountLink: 'アカウント作成',
+            dir: 'ltr',
+            align: 'left'
+        },
+        ko: {
+            pageTitle: '로그인 - 스마트 채팅',
+            loginTitle: '로그인',
+            usernameLabel: '사용자 이름',
+            usernamePlaceholder: '사용자 이름 입력',
+            passwordLabel: '비밀번호',
+            passwordPlaceholder: '비밀번호 입력',
+            rememberLabel: '로그인 상태 유지',
+            loginButton: '로그인',
+            noAccountText: '계정이 없으신가요?',
+            createAccountLink: '계정 만들기',
+            dir: 'ltr',
+            align: 'left'
+        },
+        ru: {
+            pageTitle: 'Вход - Умный чат',
+            loginTitle: 'Вход',
+            usernameLabel: 'Имя пользователя',
+            usernamePlaceholder: 'Введите имя пользователя',
+            passwordLabel: 'Пароль',
+            passwordPlaceholder: 'Введите пароль',
+            rememberLabel: 'Запомнить меня',
+            loginButton: 'Войти',
+            noAccountText: 'Нет аккаунта?',
+            createAccountLink: 'Создать аккаунт',
+            dir: 'ltr',
+            align: 'left'
+        }
+    };
+
+    const usernameInput = document.getElementById('username');
+    const passwordInput = document.getElementById('password');
+    const preferredLanguageInput = document.getElementById('preferred_language');
+    const preferredLanguageLabelMap = {
+        en: 'Preferred language',
+        ar: 'اللغة المفضلة',
+        fr: 'Langue préférée',
+        es: 'Idioma preferido',
+        tr: 'Tercih edilen dil'
+    };
+
+    const applyLanguage = (lang) => {
+        const t = i18n[lang] || i18n.en;
+        document.documentElement.lang = lang;
+        document.documentElement.dir = t.dir;
+        document.title = t.pageTitle;
+
+        document.getElementById('loginTitle').childNodes[2].nodeValue = ` ${t.loginTitle}`;
+        document.getElementById('preferredLanguageLabel').childNodes[2].nodeValue = ` ${preferredLanguageLabelMap[lang] || preferredLanguageLabelMap.en}`;
+        document.getElementById('usernameLabel').childNodes[2].nodeValue = ` ${t.usernameLabel}`;
+        document.getElementById('passwordLabel').childNodes[2].nodeValue = ` ${t.passwordLabel}`;
+        document.getElementById('rememberLabel').textContent = t.rememberLabel;
+        document.getElementById('loginButton').childNodes[2].nodeValue = ` ${t.loginButton}`;
+        document.getElementById('noAccountText').textContent = t.noAccountText;
+        document.getElementById('createAccountLink').textContent = t.createAccountLink;
+
+        usernameInput.placeholder = t.usernamePlaceholder;
+        passwordInput.placeholder = t.passwordPlaceholder;
+        usernameInput.style.textAlign = t.align;
+        passwordInput.style.textAlign = t.align;
+        if ([...preferredLanguageInput.options].some((option) => option.value === lang)) {
+            preferredLanguageInput.value = lang;
+        }
+    };
+
+    const appLanguage = localStorage.getItem(APP_LANGUAGE_KEY) || localStorage.getItem(LEGACY_LANGUAGE_KEY) || 'en';
+    localStorage.setItem(APP_LANGUAGE_KEY, appLanguage);
+    localStorage.setItem(LEGACY_LANGUAGE_KEY, appLanguage);
+    applyLanguage(appLanguage);
+
+    preferredLanguageInput.addEventListener('change', (event) => {
+        const selectedCode = event.target.value;
+        localStorage.setItem(APP_LANGUAGE_KEY, selectedCode);
+        localStorage.setItem(LEGACY_LANGUAGE_KEY, selectedCode);
+        applyLanguage(selectedCode);
+    });
+
+})();
+</script>
 {% endblock %}

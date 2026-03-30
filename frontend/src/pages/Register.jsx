@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 const Register = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { register } = useAuth();
+  const { appLanguage, setAppLanguage } = useLanguage();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -14,6 +16,18 @@ const Register = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const languages = [
+    { code: 'en', name: 'English', flag: '🇺🇸' },
+    { code: 'ar', name: 'العربية', flag: '🇸🇦' },
+    { code: 'fr', name: 'Français', flag: '🇫🇷' },
+    { code: 'es', name: 'Español', flag: '🇪🇸' },
+    { code: 'tr', name: 'Türkçe', flag: '🇹🇷' },
+  ];
+
+  const handleLanguageChange = (e) => {
+    setAppLanguage(e.target.value);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -52,7 +66,7 @@ const Register = () => {
     setLoading(true);
 
     try {
-      await register(email, password);
+      await register(email, password, appLanguage);
       setSuccess(t('registerSuccess'));
       setTimeout(() => {
         navigate('/login');
@@ -66,6 +80,22 @@ const Register = () => {
 
   return (
     <div className="auth-container">
+      <div className="language-selector">
+        <label htmlFor="language">{t('selectUILanguage')}: </label>
+        <select
+          id="language"
+          value={appLanguage}
+          onChange={handleLanguageChange}
+          className="language-dropdown"
+        >
+          {languages.map((lang) => (
+            <option key={lang.code} value={lang.code}>
+              {lang.flag} {lang.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <div className="auth-card">
         <div className="auth-header">
           <h1 className="auth-logo">🌐</h1>

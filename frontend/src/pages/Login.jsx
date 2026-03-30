@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
-import { changeLanguage } from '../i18n/i18n';
+import { useLanguage } from '../context/LanguageContext';
 
 const Login = () => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { login } = useAuth();
+  const { appLanguage, setAppLanguage } = useLanguage();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,11 +19,12 @@ const Login = () => {
     { code: 'en', name: 'English', flag: '🇺🇸' },
     { code: 'ar', name: 'العربية', flag: '🇸🇦' },
     { code: 'fr', name: 'Français', flag: '🇫🇷' },
-    { code: 'de', name: 'Deutsch', flag: '🇩🇪' },
+    { code: 'es', name: 'Español', flag: '🇪🇸' },
+    { code: 'tr', name: 'Türkçe', flag: '🇹🇷' },
   ];
 
   const handleLanguageChange = (e) => {
-    changeLanguage(e.target.value);
+    setAppLanguage(e.target.value);
   };
 
   const handleSubmit = async (e) => {
@@ -50,7 +52,7 @@ const Login = () => {
     setLoading(true);
 
     try {
-      await login(email, password);
+      await login(email, password, appLanguage);
       navigate('/dashboard');
     } catch (err) {
       setError(err.response?.data?.error || t('loginError'));
@@ -66,7 +68,7 @@ const Login = () => {
         <label htmlFor="language">{t('selectUILanguage')}: </label>
         <select
           id="language"
-          value={i18n.language}
+          value={appLanguage}
           onChange={handleLanguageChange}
           className="language-dropdown"
         >

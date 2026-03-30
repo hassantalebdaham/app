@@ -11,8 +11,9 @@ if __name__ == '__main__':
     print("  تطبيق المحادثة الذكية مع الترجمة الفورية")
     print("  Smart Chat App with Auto Translation")
     print("=" * 50)
-    print("\n🚀 الخادم يعمل على: http://127.0.0.1:5000")
+    print("\n🚀 الخادم يعمل على: http://0.0.0.0:5005")
+    print("📱 للوصول من الجوال: http://192.168.1.101:5005")
     print("📝 اضغط Ctrl+C للإيقاف\n")
     
-    # تشغيل الخادم مع دعم WebSocket
-    socketio.run(app, debug=True, host='0.0.0.0', port=5000)
+    # تشغيل الخادم - تعطيل debug و use_reloader لتجنب خطأ WinError 10048
+    socketio.run(app, debug=False, use_reloader=False, host='0.0.0.0', port=5005)

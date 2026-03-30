@@ -9,8 +9,8 @@ from flask_login import LoginManager
 # قاعدة البيانات
 db = SQLAlchemy()
 
-# مدير الاتصال الفوري
-socketio = SocketIO()
+# مدير الاتصال الفوري - استخدام threading لتجنب مشاكل eventlet على Windows
+socketio = SocketIO(async_mode='threading')
 
 # مدير تسجيل الدخول
 login_manager = LoginManager()
